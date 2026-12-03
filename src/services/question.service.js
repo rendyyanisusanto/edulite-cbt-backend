@@ -58,6 +58,27 @@ export async function deleteQuestion(userId, id) {
   await questionRepo.deleteQuestion(id)
 }
 
+export async function deleteQuestionsBulk(userId, assignmentId, questionIds) {
+  await verifyOwnershipByAssignment(userId, assignmentId)
+
+  if (!Array.isArray(questionIds) || questionIds.length === 0) {
+    throw { status: 400, message: 'Pilih minimal 1 soal untuk dihapus' }
+  }
+
+  const uniqueIds = [...new Set(
+    questionIds
+      .map(id => Number(id))
+      .filter(id => Number.isInteger(id) && id > 0)
+  )]
+
+  if (uniqueIds.length === 0) {
+    throw { status: 400, message: 'Daftar ID soal tidak valid' }
+  }
+
+  const deletedCount = await questionRepo.deleteQuestionsBulk(assignmentId, uniqueIds)
+  return { deletedCount }
+}
+
 export async function duplicateQuestion(userId, id) {
   await getQuestionById(userId, id) // verifies ownership
   const newId = await questionRepo.duplicateQuestion(id)

@@ -210,6 +210,46 @@ export async function deleteQuestion(id) {
   }
 }
 
+export async function deleteQuestionsBulk(assignmentId, questionIds) {
+  if (!questionIds || questionIds.length === 0) return 0
+
+  const connection = await pool.getConnection()
+  try {
+    await connection.beginTransaction()
+
+    const placeholders = questionIds.map(() => '?').join(', ')
+    const [matchingRows] = await connection.execute(
+      `SELECT id FROM cbt_exam_questions WHERE exam_assignment_id = ? AND id IN (${placeholders})`,
+      [assignmentId, ...questionIds]
+    )
+
+    if (matchingRows.length === 0) {
+      await connection.commit()
+      return 0
+    }
+
+    const validIds = matchingRows.map(r => r.id)
+    const validPlaceholders = validIds.map(() => '?').join(', ')
+
+    await connection.execute(
+      `DELETE FROM cbt_exam_question_options WHERE exam_question_id IN (${validPlaceholders})`,
+      validIds
+    )
+    const [deleteResult] = await connection.execute(
+      `DELETE FROM cbt_exam_questions WHERE exam_assignment_id = ? AND id IN (${validPlaceholders})`,
+      [assignmentId, ...validIds]
+    )
+
+    await connection.commit()
+    return deleteResult.affectedRows
+  } catch (err) {
+    await connection.rollback()
+    throw err
+  } finally {
+    connection.release()
+  }
+}
+
 export async function duplicateQuestion(id) {
   const connection = await pool.getConnection()
   try {

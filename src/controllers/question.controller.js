@@ -46,6 +46,16 @@ export async function deleteQuestion(req, res, next) {
   }
 }
 
+export async function deleteQuestionsBulk(req, res, next) {
+  try {
+    const { questionIds } = req.body
+    const data = await questionService.deleteQuestionsBulk(req.user.sub, req.params.assignmentId, questionIds)
+    response.success(res, { message: `${data.deletedCount} soal berhasil dihapus`, data })
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function duplicateQuestion(req, res, next) {
   try {
     const data = await questionService.duplicateQuestion(req.user.sub, req.params.id)

@@ -13,6 +13,7 @@ import studentAuthRoutes from './routes/student-auth.routes.js'
 import studentExamRoutes from './routes/student-exam.routes.js'
 import studentAttemptRoutes from './routes/student-attempt.routes.js'
 import scheduleRoutes from './routes/schedule.routes.js'
+import approvalRoutes from './routes/approval.routes.js'
 import adminMonitoringRoutes from './routes/admin-monitoring.routes.js'
 import teacherMonitoringRoutes from './routes/teacher-monitoring.routes.js'
 import uploadRoutes from './routes/upload.routes.js'
@@ -55,6 +56,7 @@ app.use('/api/teacher', teacherRoutes)
 app.use('/api', questionRoutes)
 app.use('/api/admin/student-accounts', studentAccountRoutes)
 app.use('/api/admin/schedules', scheduleRoutes)
+app.use('/api/admin/approvals', approvalRoutes)
 app.use('/api/admin/monitoring', adminMonitoringRoutes)
 app.use('/api/teacher/monitoring', teacherMonitoringRoutes)
 app.use('/api/upload', uploadRoutes)

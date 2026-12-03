@@ -21,6 +21,7 @@ export const response = {
     let statusCode = 500;
     let message = 'Something went wrong';
     let errors = null;
+    let code = null;
 
     if (typeof optionsOrMessage === 'string') {
       message = optionsOrMessage;
@@ -29,9 +30,11 @@ export const response = {
       statusCode = optionsOrMessage.statusCode || 500;
       message = optionsOrMessage.message || 'Something went wrong';
       errors = optionsOrMessage.errors || null;
+      code = optionsOrMessage.code || null;
     }
 
     const body = { success: false, message }
+    if (code !== null) body.code = code
     if (errors !== null) body.errors = errors
     return res.status(statusCode).json(body)
   },

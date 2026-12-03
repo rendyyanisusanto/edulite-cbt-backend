@@ -31,6 +31,7 @@ router.get('/', requireStudent, async (req, res, next) => {
         cep.id AS participantId,
         cep.participant_status,
         cep.is_eligible,
+        cep.is_approved,
         
         ces.id AS scheduleId,
         ces.start_at,
@@ -75,7 +76,7 @@ router.get('/', requireStudent, async (req, res, next) => {
     const exams = rows.map(row => {
       const actualChoice = row.actual_choice || 0
       const actualEssay = row.actual_essay || 0
-      
+
       if (actualChoice < row.target_choice_questions || actualEssay < row.target_essay_questions) {
         return null // Assignment not ready
       }
@@ -97,9 +98,9 @@ router.get('/', requireStudent, async (req, res, next) => {
           status = 'EXPIRED'
         } else {
           if (row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED') {
-             status = 'EXPIRED' 
+            status = 'EXPIRED'
           } else {
-             status = 'AVAILABLE'
+            status = 'AVAILABLE'
           }
         }
       }
@@ -132,6 +133,7 @@ router.get('/', requireStudent, async (req, res, next) => {
           total: actualChoice + actualEssay
         },
         status,
+        isApproved: row.is_approved === 1,
         attempt: status === 'IN_PROGRESS' ? { status: 'IN_PROGRESS' } : null
       }
     }).filter(Boolean)
@@ -167,6 +169,7 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
         cep.id AS participantId,
         cep.participant_status,
         cep.is_eligible,
+        cep.is_approved,
         
         ces.id AS scheduleId,
         ces.start_at,
@@ -216,7 +219,7 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
     }
 
     const row = rows[0]
-    
+
     const now = new Date()
     let status = 'AVAILABLE'
     const startAt = new Date(row.start_at)
@@ -235,9 +238,9 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
         status = 'EXPIRED'
       } else {
         if (row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED') {
-           status = 'EXPIRED' 
+          status = 'EXPIRED'
         } else {
-           status = 'AVAILABLE'
+          status = 'AVAILABLE'
         }
       }
     }
@@ -251,6 +254,7 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
         participant: {
           id: row.participantId,
           isEligible: row.is_eligible === 1,
+          isApproved: row.is_approved === 1,
           status: row.participant_status
         },
         student: {
@@ -306,6 +310,7 @@ router.post('/:scheduleId/verify-token', requireStudent, async (req, res, next) 
     const query = `
       SELECT 
         cep.is_eligible,
+        cep.is_approved,
         cep.participant_status,
         ces.start_at,
         ces.end_at,
@@ -322,9 +327,17 @@ router.post('/:scheduleId/verify-token', requireStudent, async (req, res, next) 
     }
 
     const row = rows[0]
-    
+
     if (!row.is_eligible || row.participant_status === 'BLOCKED') {
       return response.error(res, 'Akses Ujian Dibatasi', 403)
+    }
+
+    if (!row.is_approved && row.participant_status !== 'IN_PROGRESS') {
+      return response.error(res, {
+        statusCode: 403,
+        code: 'EXAM_APPROVAL_REQUIRED',
+        message: 'Anda belum mendapatkan approval untuk mengikuti ujian ini. Silakan hubungi Admin.'
+      })
     }
 
     const now = new Date()
@@ -334,7 +347,7 @@ router.post('/:scheduleId/verify-token', requireStudent, async (req, res, next) 
     if (now < startAt) {
       return response.error(res, 'Ujian belum dibuka.', 409)
     }
-    
+
     if (now > endAt || row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED') {
       return response.error(res, 'Waktu akses ujian telah berakhir.', 403)
     }
@@ -356,7 +369,7 @@ router.post('/:scheduleId/verify-token', requireStudent, async (req, res, next) 
         verified: true
       }
     })
-    
+
   } catch (error) {
     next(error)
   }
@@ -375,6 +388,7 @@ router.post('/:scheduleId/start', requireStudent, async (req, res, next) => {
         cep.id AS participantId,
         cep.participant_status,
         cep.is_eligible,
+        cep.is_approved,
         cep.extra_time_minutes,
         
         ces.id AS scheduleId,
@@ -450,6 +464,16 @@ router.post('/:scheduleId/start', requireStudent, async (req, res, next) => {
       });
     }
 
+    if (!row.is_approved) {
+      await connection.rollback();
+      connection.release();
+      return response.error(res, {
+        statusCode: 403,
+        code: 'EXAM_APPROVAL_REQUIRED',
+        message: 'Anda belum mendapatkan approval untuk mengikuti ujian ini. Silakan hubungi Admin.'
+      });
+    }
+
     // New Attempt: Check Token
     const dbToken = (row.token || '').trim().toUpperCase();
     const inputToken = (token || '').trim().toUpperCase();
@@ -472,11 +496,11 @@ router.post('/:scheduleId/start', requireStudent, async (req, res, next) => {
 
     const attemptNumber = totalAttempts + 1;
     const randomizationSeed = crypto.randomUUID();
-    
+
     const startedAt = new Date();
     const baseDuration = row.scheduleDuration || row.examDuration;
     const totalMinutes = baseDuration + (row.extra_time_minutes || 0);
-    
+
     const candidateExpiresAt = new Date(startedAt.getTime() + totalMinutes * 60000);
     const expiresAt = candidateExpiresAt > endAt ? endAt : candidateExpiresAt;
 

@@ -81,7 +81,7 @@ export async function createAssignment(examId, data, userId) {
       created_by
     ) VALUES (?, ?, ?, ?, ?, ?, ?)
   `, [examId, teacherId, subjectId, classId, targetChoiceQuestions, targetEssayQuestions, userId])
-  
+
   return result.insertId
 }
 

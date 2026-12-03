@@ -66,7 +66,7 @@ router.get('/', requireStudent, async (req, res, next) => {
       
       WHERE cep.student_id = ? 
         AND cep.is_eligible = 1
-        AND ce.status IN ('READY', 'PUBLISHED', 'FINISHED')
+        AND ce.status = 'PUBLISHED'
     `
     const [rows] = await pool.query(query, [studentId])
 
@@ -207,6 +207,7 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
       
       WHERE cep.student_id = ? 
         AND ces.id = ?
+        AND ce.status = 'PUBLISHED'
     `
     const [rows] = await pool.query(query, [studentId, scheduleId])
 
@@ -408,7 +409,7 @@ router.post('/:scheduleId/start', requireStudent, async (req, res, next) => {
     if (row.scheduleStatus === 'CANCELLED' || row.scheduleStatus === 'CLOSED') {
       return response.error(res, 'Akses Ujian Dibatasi', 403);
     }
-    if (row.examStatus !== 'READY' && row.examStatus !== 'PUBLISHED') {
+    if (row.examStatus !== 'PUBLISHED') {
       return response.error(res, 'Ujian belum tersedia.', 403);
     }
 

@@ -9,7 +9,7 @@ export async function getAllAssignments() {
            a.max_attempts as maxAttempts,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'SINGLE_CHOICE') as choiceCount,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'ESSAY') as essayCount,
-           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName
+           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName, e.status as examStatus
     FROM cbt_exam_assignments a
     JOIN teachers t ON a.teacher_id = t.id
     JOIN subjects s ON a.subject_id = s.id
@@ -29,7 +29,7 @@ export async function getAssignmentsByExamId(examId) {
            a.max_attempts as maxAttempts,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'SINGLE_CHOICE') as choiceCount,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'ESSAY') as essayCount,
-           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName
+           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName, e.status as examStatus
     FROM cbt_exam_assignments a
     JOIN teachers t ON a.teacher_id = t.id
     JOIN subjects s ON a.subject_id = s.id
@@ -50,7 +50,7 @@ export async function getAssignmentById(id) {
            a.max_attempts as maxAttempts,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'SINGLE_CHOICE') as choiceCount,
            (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = a.id AND q.question_type = 'ESSAY') as essayCount,
-           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName
+           t.full_name as teacherName, s.name as subjectName, c.name as className, e.title as examName, e.status as examStatus
     FROM cbt_exam_assignments a
     JOIN teachers t ON a.teacher_id = t.id
     JOIN subjects s ON a.subject_id = s.id

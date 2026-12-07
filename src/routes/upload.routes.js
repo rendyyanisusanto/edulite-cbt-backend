@@ -22,15 +22,15 @@ router.post('/image', authenticate, (req, res, next) => {
 
     const type = matches[1]
     const data = Buffer.from(matches[2], 'base64')
-    
+
     // Generate a unique filename
     let ext = 'jpg'
     if (type === 'image/png') ext = 'png'
     else if (type === 'image/jpeg') ext = 'jpg'
-    
+
     const filename = `${crypto.randomBytes(16).toString('hex')}-${Date.now()}.${ext}`
     const uploadsDir = path.join(process.cwd(), 'uploads')
-    
+
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true })
     }
@@ -39,8 +39,9 @@ router.post('/image', authenticate, (req, res, next) => {
     fs.writeFileSync(filepath, data)
 
     // Return the absolute URL path
-    const url = `${req.protocol}://${req.get('host')}/api/uploads/${filename}`
-    
+    // Relative URL so it works from any host (domain or LAN IP)
+    const url = `/api/uploads/${filename}`
+
     response.success(res, { statusCode: 201, message: 'Image uploaded successfully', data: { url } })
   } catch (error) {
     next(error)

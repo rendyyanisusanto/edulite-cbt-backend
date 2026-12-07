@@ -334,7 +334,7 @@ router.get('/:attemptId/questions', requireStudent, async (req, res, next) => {
 });
 
 // PUT /api/student/attempts/:attemptId/answers/:questionId
-router.put('/:attemptId/answers/:questionId', requireStudent, async (req, res, next) => {
+router.put('/:attemptId/answers/:questionId', requireStudent, async function saveAnswerHandler(req, res, next) {
   let connection;
   try {
     const studentId = req.student.studentId;
@@ -441,8 +441,14 @@ router.put('/:attemptId/answers/:questionId', requireStudent, async (req, res, n
 
   } catch (error) {
     if (connection) {
-      await connection.rollback();
+      try { await connection.rollback(); } catch (_) {}
       connection.release();
+    }
+    // Auto-retry on deadlock / lock wait timeout (high concurrency)
+    if ((error.code === 'ER_LOCK_DEADLOCK' || error.code === 'ER_LOCK_WAIT_TIMEOUT') && (req._deadlockRetry || 0) < 4) {
+      req._deadlockRetry = (req._deadlockRetry || 0) + 1;
+      await new Promise(r => setTimeout(r, 50 + Math.random() * 200 * req._deadlockRetry));
+      return saveAnswerHandler(req, res, next);
     }
     next(error);
   }

@@ -73,7 +73,7 @@ export async function getResultsByAssignmentId(req, res, next) {
           graded: row.essay_graded || 0,
           pending: row.essay_pending || 0
         },
-        finalScore: row.final_score,
+        finalScore: row.final_score !== null && row.final_score !== undefined ? Number(row.final_score) : null,
         gradingStatus
       });
     });

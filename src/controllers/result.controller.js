@@ -188,3 +188,49 @@ export async function getStudentResultDetail(req, res, next) {
   }
 }
 
+
+export async function regenerateExpiredResults(req, res, next) {
+  try {
+    const assignmentId = req.params.id
+    const assignment = await teacherRepo.getTeacherAssignmentById(req.user.sub, assignmentId)
+    if (!assignment) {
+      throw { status: 403, message: 'Akses ditolak' }
+    }
+
+    const { pool } = await import('../config/database.js')
+    const { autoGradeObjective } = await import('../services/grading.service.js')
+
+    const params = [assignmentId]
+    let extra = ''
+    if (req.body?.studentId) {
+      extra = ' AND cep.student_id = ?'
+      params.push(req.body.studentId)
+    }
+
+    const [attempts] = await pool.query(`
+      SELECT att.id
+      FROM cbt_exam_schedules ces
+      JOIN cbt_exam_participants cep ON ces.id = cep.schedule_id
+      JOIN cbt_attempts att ON cep.id = att.participant_id
+      WHERE ces.exam_assignment_id = ? AND att.status = 'TIME_EXPIRED'${extra}
+    `, params)
+
+    let success = 0
+    let failed = 0
+    for (const att of attempts) {
+      try {
+        await autoGradeObjective(att.id)
+        success++
+      } catch (e) {
+        failed++
+      }
+    }
+
+    response.success(res, {
+      message: `${success} hasil berhasil digenerate ulang${failed ? `, ${failed} gagal` : ''}`,
+      data: { total: attempts.length, success, failed }
+    })
+  } catch (err) {
+    next(err)
+  }
+}

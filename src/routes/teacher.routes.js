@@ -23,6 +23,7 @@ router.delete('/questions/:id', questionController.deleteQuestion)
 router.post('/questions/:id/duplicate', questionController.duplicateQuestion)
 
 router.get('/assignments/:id/results', resultController.getResultsByAssignmentId)
+router.post('/assignments/:id/results/regenerate', resultController.regenerateExpiredResults)
 router.get('/assignments/:id/results/:studentId', resultController.getStudentResultDetail)
 
 router.get('/assignments/:assignmentId/essay-pending', gradingController.getEssayPending)

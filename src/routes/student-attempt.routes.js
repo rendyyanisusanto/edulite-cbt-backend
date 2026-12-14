@@ -55,7 +55,10 @@ const checkAndExpireAttempt = async (attempt, conn = pool) => {
       await conn.query(`UPDATE cbt_exam_participants SET participant_status = 'FINISHED' WHERE id = ?`, [attempt.participant_id]);
     }
     
-    // Optionally trigger auto grading here (can be deferred or called by a job)
+    // Trigger auto grading async so the score is generated
+    import('../services/grading.service.js')
+      .then(module => module.autoGradeObjective(attempt.id))
+      .catch(err => console.error("Auto grading error:", err));
     return { expired: true, message: 'Waktu ujian telah berakhir.' };
   }
   return { expired: false };

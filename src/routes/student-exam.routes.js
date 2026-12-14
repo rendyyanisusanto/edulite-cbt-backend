@@ -11,6 +11,35 @@ const formatISO = (dateStr) => {
   return new Date(dateStr).toISOString();
 }
 
+const resolveStudentExamStatus = (row, now) => {
+  if (row.is_eligible === 0 || row.participant_status === 'BLOCKED') {
+    return 'BLOCKED'
+  }
+  const startAt = new Date(row.start_at)
+  const endAt = new Date(row.end_at)
+  const isScheduleClosed = row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED'
+  const isAttemptExpired =
+    row.attempt_status === 'TIME_EXPIRED' ||
+    (row.attempt_expires_at && new Date(row.attempt_expires_at) <= now)
+
+  if (row.participant_status === 'FINISHED') {
+    return row.attempt_status === 'TIME_EXPIRED' ? 'EXPIRED' : 'COMPLETED'
+  }
+  if (row.participant_status === 'IN_PROGRESS') {
+    if (isAttemptExpired || now > endAt || isScheduleClosed) {
+      return 'EXPIRED'
+    }
+    return 'IN_PROGRESS'
+  }
+  if (now < startAt) {
+    return 'UPCOMING'
+  }
+  if (now > endAt || isScheduleClosed) {
+    return 'EXPIRED'
+  }
+  return 'AVAILABLE'
+}
+
 // GET /api/student/exams
 router.get('/', requireStudent, async (req, res, next) => {
   try {
@@ -56,7 +85,9 @@ router.get('/', requireStudent, async (req, res, next) => {
         c.name AS className,
 
         (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'SINGLE_CHOICE') AS actual_choice,
-        (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'ESSAY') AS actual_essay
+        (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'ESSAY') AS actual_essay,
+        (SELECT att.status FROM cbt_attempts att WHERE att.participant_id = cep.id ORDER BY att.id DESC LIMIT 1) AS attempt_status,
+        (SELECT att.expires_at FROM cbt_attempts att WHERE att.participant_id = cep.id ORDER BY att.id DESC LIMIT 1) AS attempt_expires_at
         
       FROM cbt_exam_participants cep
       JOIN cbt_exam_schedules ces ON cep.schedule_id = ces.id
@@ -81,29 +112,7 @@ router.get('/', requireStudent, async (req, res, next) => {
         return null // Assignment not ready
       }
 
-      let status = 'AVAILABLE'
-      const startAt = new Date(row.start_at)
-      const endAt = new Date(row.end_at)
-
-      if (row.participant_status === 'BLOCKED') {
-        status = 'BLOCKED'
-      } else if (row.participant_status === 'FINISHED') {
-        status = 'COMPLETED'
-      } else if (row.participant_status === 'IN_PROGRESS') {
-        status = 'IN_PROGRESS'
-      } else {
-        if (now < startAt) {
-          status = 'UPCOMING'
-        } else if (now > endAt) {
-          status = 'EXPIRED'
-        } else {
-          if (row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED') {
-            status = 'EXPIRED'
-          } else {
-            status = 'AVAILABLE'
-          }
-        }
-      }
+      const status = resolveStudentExamStatus(row, now)
 
       return {
         participantId: row.participantId,
@@ -196,7 +205,9 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
         s.nis AS studentNis,
 
         (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'SINGLE_CHOICE') AS actual_choice,
-        (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'ESSAY') AS actual_essay
+        (SELECT COUNT(*) FROM cbt_exam_questions q WHERE q.exam_assignment_id = cea.id AND q.question_type = 'ESSAY') AS actual_essay,
+        (SELECT att.status FROM cbt_attempts att WHERE att.participant_id = cep.id ORDER BY att.id DESC LIMIT 1) AS attempt_status,
+        (SELECT att.expires_at FROM cbt_attempts att WHERE att.participant_id = cep.id ORDER BY att.id DESC LIMIT 1) AS attempt_expires_at
         
       FROM cbt_exam_participants cep
       JOIN cbt_exam_schedules ces ON cep.schedule_id = ces.id
@@ -221,29 +232,7 @@ router.get('/:scheduleId', requireStudent, async (req, res, next) => {
     const row = rows[0]
 
     const now = new Date()
-    let status = 'AVAILABLE'
-    const startAt = new Date(row.start_at)
-    const endAt = new Date(row.end_at)
-
-    if (!row.is_eligible || row.participant_status === 'BLOCKED') {
-      status = 'BLOCKED'
-    } else if (row.participant_status === 'FINISHED') {
-      status = 'COMPLETED'
-    } else if (row.participant_status === 'IN_PROGRESS') {
-      status = 'IN_PROGRESS'
-    } else {
-      if (now < startAt) {
-        status = 'UPCOMING'
-      } else if (now > endAt) {
-        status = 'EXPIRED'
-      } else {
-        if (row.scheduleStatus === 'CLOSED' || row.scheduleStatus === 'CANCELLED') {
-          status = 'EXPIRED'
-        } else {
-          status = 'AVAILABLE'
-        }
-      }
-    }
+    const status = resolveStudentExamStatus(row, now)
 
     const actualChoice = row.actual_choice || 0
     const actualEssay = row.actual_essay || 0

@@ -212,7 +212,7 @@ export async function regenerateExpiredResults(req, res, next) {
       FROM cbt_exam_schedules ces
       JOIN cbt_exam_participants cep ON ces.id = cep.schedule_id
       JOIN cbt_attempts att ON cep.id = att.participant_id
-      WHERE ces.exam_assignment_id = ? AND att.status = 'TIME_EXPIRED'${extra}
+      WHERE ces.exam_assignment_id = ? AND att.status IN ('SUBMITTED', 'TIME_EXPIRED', 'COMPLETED')${extra}
     `, params)
 
     let success = 0
